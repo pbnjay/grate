@@ -11,6 +11,24 @@ import (
 	"github.com/pbnjay/grate/commonxl"
 )
 
+// HyperlinkFunc customizes how a hyperlink cell is stored when reading an .xls
+// file. It receives the cell's existing value as read from the shared-string
+// table (empty if the cell had none), the hyperlink record's own display name,
+// and the link target. It returns the value to store in the cell and the URL to
+// attach (an empty url attaches none).
+type HyperlinkFunc func(cellValue, displayName, target string) (value, url string)
+
+var HandleHyperlink HyperlinkFunc
+
+// PreserveDisplayText is a HyperlinkFunc that keeps the cell's existing display
+// text as the value and exposes the link target via Cell.URL()
+func PreserveDisplayText(cellValue, displayName, target string) (string, string) {
+	if cellValue == "" {
+		cellValue = displayName
+	}
+	return cellValue, target
+}
+
 // List (visible) sheet names from the workbook.
 func (b *WorkBook) List() ([]string, error) {
 	res := make([]string, 0, len(b.sheets))
@@ -353,8 +371,24 @@ func (b *WorkBook) parseSheet(s *boundSheet, ss int) (*commonxl.Sheet, error) {
 			for rn := int(firstRow); rn <= int(lastRow); rn++ {
 				for cn := int(firstCol); cn <= int(lastCol); cn++ {
 					if rn == int(firstRow) && cn == int(firstCol) {
-						// TODO: provide custom hooks for how to handle links in output
-						res.Put(rn, cn, displayText+" <"+linkText+">", 0)
+						// The anchor cell holds the link. How it is rendered is
+						// customizable via the HandleHyperlink hook; by default
+						// (value = "display <target>").
+						if HandleHyperlink != nil {
+							var cellValue string
+							if rn < len(res.Rows) && cn < len(res.Rows[rn]) {
+								if s, ok := res.Rows[rn][cn].Value().(string); ok {
+									cellValue = s
+								}
+							}
+							value, url := HandleHyperlink(cellValue, displayText, linkText)
+							res.Put(rn, cn, value, 0)
+							if url != "" {
+								(&res.Rows[rn][cn]).SetURL(url)
+							}
+						} else {
+							res.Put(rn, cn, displayText+" <"+linkText+">", 0)
+						}
 					} else if cn == int(firstCol) {
 						// first and last column MAY be the same
 						if rn == int(lastRow) {
