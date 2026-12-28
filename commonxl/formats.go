@@ -101,23 +101,21 @@ func makeFormatter(s string) (FmtFunc, CellType) {
 			inner = strings.Replace(inner, "m", "4", 1)
 			s = s[:loc[0]] + inner + s[loc[1]:]
 		}
-		dfreps := [][]string{
-			{"hh", "15"}, {"h", "15"},
-			{"ss", "05"}, {"s", "5"},
-			{"mmmmm", "Jan"}, // super ambiguous, replace with 3-letter month
-			{"mmmm", "January"}, {"mmm", "Jan"},
-			{"mm", "01"}, {"m", "1"},
-			{"dddd", "Monday"}, {"ddd", "Mon"},
-			{"dd", "02"}, {"d", "2"},
-			{"yyyy", "2006"}, {"yy", "06"},
-		}
+		hh, h := "15", "15"
 		if strings.Contains(s, "AM") || strings.Contains(s, "PM") {
-			dfreps[0][1] = "03"
-			dfreps[1][1] = "3"
+			hh, h = "03", "3"
 		}
-		for _, dfr := range dfreps {
-			s = strings.Replace(s, dfr[0], dfr[1], 1)
-		}
+		// Match the longest tokens first, without reinterpreting the d in Monday.
+		s = strings.NewReplacer(
+			"hh", hh, "h", h,
+			"ss", "05", "s", "5",
+			"mmmmm", "Jan", // super ambiguous, replace with 3-letter month
+			"mmmm", "January", "mmm", "Jan",
+			"mm", "01", "m", "1",
+			"dddd", "Monday", "ddd", "Mon",
+			"dd", "02", "d", "2",
+			"yyyy", "2006", "yy", "06",
+		).Replace(s)
 
 		s = nonEsc.ReplaceAllString(s, `$1`)
 		s = squash.ReplaceAllString(s, ``)
