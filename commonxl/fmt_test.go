@@ -139,3 +139,18 @@ func TestBoolFormats(t *testing.T) {
 		t.Fatal(`-99.0 should be "yes"`)
 	}
 }
+
+func TestWeekdayFormat(t *testing.T) {
+	date := time.Date(1993, 7, 11, 12, 20, 0, 0, time.UTC)
+	for format, want := range map[string]string{
+		"dddd":               "Sunday",
+		"ddd":                "Sun",
+		"dddd, mmmm d, yyyy": "Sunday, July 11, 1993",
+		"d dddd":             "11 Sunday",
+	} {
+		ff, _ := makeFormatter(format)
+		if got := ff(nil, date); got != want {
+			t.Errorf("%q: got %q, want %q", format, got, want)
+		}
+	}
+}
